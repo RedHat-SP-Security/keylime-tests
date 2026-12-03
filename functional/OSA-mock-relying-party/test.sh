@@ -44,7 +44,7 @@ rlJournalStart
         rlRun "TmpDir=\$(mktemp -d)"
         rlAssertExists "$OSA_LIB/osa/rp_validator.py"
         PY=python3
-        if python3 - "$JWCRYPTO_MIN" <<'EOF'
+        if python3 - "$JWCRYPTO_MIN" 2>/dev/null <<'EOF'
 import sys
 from importlib.metadata import version
 import pytest  # noqa: F401
