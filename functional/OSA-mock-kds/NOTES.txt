@@ -1,0 +1,87 @@
+NOTES - functional/OSA-mock-kds
+================================
+
+Status as of 2026-12-04.
+
+Purpose
+-------
+Jira SECENGSP-13188 (R1-R6), harness H-MOCK-KDS in the
+keylime-one-shot-attestation feature design repo (testing/harnesses.yaml).
+A controllable stand-in for the AMD Key Distribution Service that the
+verifier's snp_kds_url can point at, for TC-SNP-005 (VCEK acquisition),
+TC-SNP-006 (cache / concurrency) and TC-SNP-007 (CRL revocation modes).
+
+The harness code is Library/osa/osa/mock_kds.py, fixtures in
+Library/osa/fixtures/kds (see its README.md for provenance). This test
+checks the harness itself with curl and openssl. It needs no Keylime
+service: the verifier-side KDS/CRL client (SECENGSP-12718/12725) does not
+exist yet. R7 of the ticket (KBS-based capture pipeline) is a procedure on
+an Azure CVM, not code in this repo.
+
+Start it:
+    PYTHONPATH=Library/osa python3 -m osa.mock_kds --tls-self-signed DIR \
+        --port 0 --port-file PORTFILE --log LOG
+then set the verifier's snp_kds_url to https://localhost:PORT/vcek/v1/
+and trust DIR/cert.pem. "python3 -m osa.cli serve-kds" works too but
+imports jwcrypto via osa.cli; osa.mock_kds needs only cryptography.
+
+
+What the test verifies now (acceptance criteria of SECENGSP-13188)
+-----------------------------------------------------------------------
+1. Unit suite (pytest, Library/osa/tests/test_mock_kds.py, 27 tests).
+2. AC1: each fixture VCEK served as DER at
+   /vcek/v1/{product}/{hwid}?blSPL=&teeSPL=&snpSPL=&ucodeSPL= (real KDS
+   layout, Content-Type application/octet-stream), byte-identical to the
+   fixture; the Genoa VCEK chains to the genuine AMD ARK/ASK. Wrong TCB or
+   hwid -> 404, missing SPL parameters -> 400, Turin needs fmcSPL.
+3. AC2: 5xx and hang faults switched on/off through the control API with
+   the same server process; count-limited faults for the retry checks of
+   TC-SNP-005/C4 (500, 500, then 200) and for a one-shot hang (the unit
+   suite; a hung request is released by a fault-configuration change).
+4. AC3: per-endpoint request counts including zero; request log filtered
+   by path; JSON-lines log file.
+5. AC4: 1 s response delay; five parallel requests -> max in-flight 5.
+6. AC5: CRL modes. real = the genuine AMD CRL (verifies with the ARK);
+   revoke-ask lists the ASK serial; revoke-vcek lists serial 0;
+   foreign-signed fails ARK verification; empty; unavailable (503);
+   per-product modes.
+7. AC6: foreign-ASK VCEK for one (hwid, TCB): same subject, issuer DN,
+   serial 0 and public key, fails AMD chain validation; other chips stay
+   genuine; switching back serves the genuine VCEK again.
+8. AC7: the same harness over plain HTTP.
+
+
+Verification so far
+-------------------
+- Unit suite passes locally (Fedora 44, Python 3.14, cryptography 50).
+- The whole test passes under tmt in a fedora:latest container (re-run on
+  the final tree, after the count-limited-hang and wrong-TCB fixes):
+    tmt run --all plan --default provision --how container \
+        --image fedora:latest test --name /functional/OSA-mock-kds
+- The shared Library/osa suite still passes (105 tests).
+- Not run on RHEL yet. On cryptography < 41 test-signed objects use
+  PKCS#1 v1.5 instead of RSASSA-PSS (no rsa_padding argument); untested.
+
+
+Findings to report to the design (feature-design repo)
+---------------------------------------------------------
+- Every AMD VCEK has serial number 0. "VCEK serial number appears on the
+  CRL" (SECENGSP-12725 R2, design "VCEK certificate revocation") cannot
+  identify one chip: an entry for serial 0 matches every VCEK.
+- The AMD CRL is issued by the ARK, so it covers the ASK only (RFC 5280
+  CRL scope); the real Genoa CRL does revoke an older ASK (0x020001).
+- cryptography warns that loading certificates with serial 0 "will cause
+  an exception in a future release" - that will hit the verifier too when
+  it parses VCEKs with cryptography.
+- The stored AMD CRLs pass nextUpdate on 2027-01-09 (OQ-037: does the
+  verifier enforce it?). Refresh: python3 -m osa.mock_kds --fetch-amd DIR.
+
+
+What waits for Keylime
+----------------------
+- TC-SNP-005/006/007 themselves (SECENGSP-13103) need the verifier KDS
+  client (12718) and CRL checking (12725). TC-SNP-007's patched checks also
+  need 12725 to expose the CRL signature check as a separate function
+  (requested 2026-12-04).
+- TC-SNP-006/C3 needs evidence from >= 20 distinct chips (SECENGSP-13407);
+  the fixtures have three VCEKs.
