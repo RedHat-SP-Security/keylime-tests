@@ -27,7 +27,9 @@ a virtualenv with `--system-site-packages` (see
 | `osa/token_factory.py` | Mints EAR tokens and labelled fixtures (`fixtures.json`) for every TC-INT-001 case. |
 | `osa/stub_jwks.py` | Stub JWKS server (HTTP/HTTPS, file sequence for rotation, 404 and delay modes, request log). |
 | `osa/v3_request.py` | TPM evidence collection and `POST /v3/verify/evidence` request building. Copied from `functional/one-shot-attestation-v3-endpoint/v3helper.py`; that test still has its own copy. |
-| `osa/cli.py` | `python3 -m osa.cli validate / mint / run-fixtures / serve-jwks / collect / request`. |
+| `osa/mock_kds.py` | Mock AMD KDS/CRL server for `snp_kds_url` (H-MOCK-KDS, SECENGSP-13188): canned VCEKs per (product, hwid, TCB), genuine `cert_chain`, CRL modes, 5xx/hang faults, delays, request log, in-flight counts, foreign-ASK VCEKs; runtime control API. Needs only `cryptography`: `python3 -m osa.mock_kds --help`. See "Mock KDS" below. |
+| `fixtures/kds/` | VCEKs from recorded evidence and genuine AMD `cert_chain`/CRL copies, with provenance (`fixtures/kds/README.md`). |
+| `osa/cli.py` | `python3 -m osa.cli validate / mint / run-fixtures / serve-jwks / serve-kds / collect / request`. |
 | `tests/` | pytest unit suite: `python3 -m pytest -p no:cacheprovider Library/osa/tests` |
 | `tools/ear-crosscheck/` | One-time check of minted tokens against the `ear` 0.6.0 Rust crate. Not run in CI. |
 
@@ -93,3 +95,33 @@ PS256): every accepted token decoded and validated. The expired, tampered,
 HS256, `alg: none` and alg-mismatch tokens were rejected by the crate too.
 The C8 unknown-kid token is skipped because there is no key to verify it
 against.
+
+## Mock KDS (mock_kds)
+
+```bash
+PYTHONPATH=Library/osa python3 -m osa.mock_kds --tls-self-signed /tmp/kds-tls \
+    --port 0 --port-file /tmp/kds.port --log /tmp/kds.log
+# verifier: snp_kds_url = https://localhost:<port>/vcek/v1/  (trust /tmp/kds-tls/cert.pem)
+```
+
+KDS endpoints follow the real service: `/vcek/v1/{product}/{hwid}?blSPL=&teeSPL=&snpSPL=&ucodeSPL=[&fmcSPL=]`,
+`/vcek/v1/{product}/cert_chain`, `/vcek/v1/{product}/crl`. The control API
+(`/_control/state`, `requests`, `reset`, `reset-log`, `fault`, `delay`,
+`vcek`, `crl`) is documented in the module docstring; `MockKdsControl`
+wraps it for Python tests.
+
+| Control | Effect | Used by |
+| --- | --- | --- |
+| `fault` `error` / `hang`, optional `count` | 5xx, or no response until switched off (client timeout); `count` limits it to the next N requests | TC-SNP-005 C4/C5, TC-SNP-007 C2/C3 |
+| `delay` | response latency per endpoint | TC-SNP-006 C3, TC-SNP-007 C8 |
+| `state.counts`, `state.max_inflight`, `requests` | request counts (incl. 0), concurrency, log | TC-SNP-005 C1/C3/C7/C9/C10, TC-SNP-007 C4/C7 |
+| `vcek` `foreign-ask` | same VCEK re-signed by a throwaway key | TC-SNP-005 C6 |
+| `crl` `real` / `empty` / `revoke-vcek` / `revoke-ask` / `foreign-signed` / `unavailable` | CRL content per product | TC-SNP-007 |
+
+Test-signed CRLs (`empty`, `revoke-*`, `foreign-signed`) carry the AMD ARK
+issuer DN but are signed by a throwaway key. They only take effect in a
+verifier whose CRL signature check the test bypasses (TC-SNP-007,
+*[patched]* checks); unpatched, they must be rejected (TC-SNP-007/C9).
+
+Every AMD VCEK has serial number 0, so `revoke-vcek` lists serial 0. That
+matches any VCEK, not one chip; see `fixtures/kds/README.md`.

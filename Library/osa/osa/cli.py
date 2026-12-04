@@ -5,6 +5,7 @@ Commands:
   mint          write labelled fixtures (tokens, JWKS, fixtures.json)
   run-fixtures  validate every fixture of a manifest, compare with the expected verdicts
   serve-jwks    stub JWKS server (see osa.stub_jwks)
+  serve-kds     mock AMD KDS/CRL server (see osa.mock_kds)
   collect       collect TPM evidence via the keylime_oneshot_attestation script
   request       e2e: fresh nonce -> POST /v3/verify/evidence -> validate the returned token
                 (needs a verifier with SECENGSP-12708/12709; not usable before)
@@ -152,6 +153,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "serve-jwks":
         return stub_jwks.main(argv[1:])
+    if argv and argv[0] == "serve-kds":
+        from osa import mock_kds  # pylint: disable=import-outside-toplevel
+        return mock_kds.main(argv[1:])
 
     parser = argparse.ArgumentParser(prog="osa", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -174,6 +178,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.set_defaults(func=cmd_run_fixtures)
 
     sub.add_parser("serve-jwks", help="stub JWKS server (see --help of that command)")
+    sub.add_parser("serve-kds", help="mock AMD KDS/CRL server (see --help of that command)")
 
     p = sub.add_parser("collect", help="collect TPM evidence")
     p.add_argument("--oneshot-script", required=True)
