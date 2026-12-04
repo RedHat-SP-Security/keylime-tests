@@ -48,12 +48,12 @@ def _jwks_source(args: argparse.Namespace, clock) -> Any:
     return StaticSequence([args.jwks] + ([args.jwks_after_refresh] if args.jwks_after_refresh else []))
 
 
-def _add_rp_args(p: argparse.ArgumentParser, jwks_required: bool = True) -> None:
+def _add_rp_args(p: argparse.ArgumentParser, jwks_required: bool = True, timeout: float = 10.0) -> None:
     p.add_argument("--jwks", required=jwks_required, help="JWKS file or URL")
     p.add_argument("--jwks-after-refresh", help="(file mode) JWKS served after an unknown-kid refresh")
     p.add_argument("--cacert", help="CA file for HTTPS JWKS / verifier")
     p.add_argument("--insecure", action="store_true", help="do not verify the server certificate")
-    p.add_argument("--timeout", type=float, default=10.0)
+    p.add_argument("--timeout", type=float, default=timeout)
     p.add_argument("--now", type=int, help="validate at this UNIX time instead of the system clock")
     p.add_argument("--leeway", type=int, default=0)
     p.add_argument("--expected-issuer")
@@ -191,8 +191,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--evidence-id", default="default")
     p.add_argument("--policy", default="tpm:inline")
     p.add_argument("--accept", choices=["jsonapi", "eat-jwt"], default="jsonapi")
-    _add_rp_args(p, jwks_required=False)
-    p.set_defaults(func=cmd_request, timeout=60.0)
+    _add_rp_args(p, jwks_required=False, timeout=60.0)
+    p.set_defaults(func=cmd_request)
 
     args = parser.parse_args(argv)
     return args.func(args)
