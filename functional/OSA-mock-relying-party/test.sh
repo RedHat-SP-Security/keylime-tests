@@ -24,6 +24,14 @@ start_stub() {
     STUB_PID=$!
     local i
     for i in $(seq 50); do [ -s "$TmpDir/$name.port" ] && break; sleep 0.1; done
+    if [ ! -s "$TmpDir/$name.port" ]; then
+        rlLogError "stub JWKS $name did not start; output:"
+        rlLog "$(cat "$TmpDir/$name.out" 2>/dev/null)"
+        rlFail "stub JWKS $name failed to start (no port file)"
+        STUB_PID=""
+        STUB_URL=""
+        return 1
+    fi
     STUB_URL="https://localhost:$(cat "$TmpDir/$name.port")/.well-known/jwks.json"
     rlLog "stub JWKS $name: pid $STUB_PID, $STUB_URL"
 }
@@ -132,6 +140,7 @@ EOF
         start_stub untrusted "$TmpDir/fx/jwks/main.json"
         rlRun -s "$PY -m osa.cli validate --token $TmpDir/fx/tokens/C1-valid-affirming.jwt --nonce '$C1_NONCE' \
             --jwks $STUB_URL --now $VALIDATE_AT" 2 "JWKS server certificate not trusted -> error"
+        rlAssertGrep '"code": "jwks_error"' "$rlRun_LOG"
         stop_stub
     rlPhaseEnd
 
