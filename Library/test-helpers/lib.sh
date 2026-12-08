@@ -2366,6 +2366,9 @@ emailAddress = lime@no.body.com
 
 [ ext ]
 basicConstraints=CA:false
+# SKID must be listed explicitly: OpenSSL 4+ no longer adds it automatically
+# and evmctl ima_verify segfaults on certs without it (rhbz#2590775)
+subjectKeyIdentifier=hash
 authorityKeyIdentifier=keyid:always,issuer:always
 keyUsage = nonRepudiation, digitalSignature
 END
