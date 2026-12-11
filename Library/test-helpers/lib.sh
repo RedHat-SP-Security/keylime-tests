@@ -3836,11 +3836,11 @@ if ! grep -q "^$PWD\$" "$__INTERNAL_limeLogCurrentTest"; then
 fi
 
 # prepare coveragerc file
-if rpm -q keylime-99 &> /dev/null; then
-  KEYLIMESRC=$( ls -d /usr/local/lib/python*/site-packages/keylime-*/keylime 2> /dev/null )
-else
-  KEYLIMESRC=$( ls -d /usr/lib/python*/site-packages/keylime 2> /dev/null )
-fi
+# locate the installed keylime package without importing it; this works for
+# egg-style, flat (setuptools >= 80) and RPM installs alike
+# -I keeps CWD off sys.path so a local keylime/ directory can't shadow it,
+# unsetting COVERAGE_PROCESS_START prevents sitecustomize from starting coverage
+KEYLIMESRC=$( env -u COVERAGE_PROCESS_START python3 -I -c 'import importlib.util, os; s = importlib.util.find_spec("keylime"); print(os.path.dirname(s.origin))' 2> /dev/null )
 cat > /var/tmp/limeLib/coverage/coveragerc <<_EOF
 [run]
 source = /usr/bin/,/usr/local/bin/,/usr/share/keylime/,$KEYLIMESRC
