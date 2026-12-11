@@ -14,6 +14,7 @@ yum -y install \
     python-gpg \
     python3-jinja2 \
     python3-jsonschema \
+    python3-jwcrypto \
     python3-lark-parser \
     python3-packaging \
     python3-pip \
