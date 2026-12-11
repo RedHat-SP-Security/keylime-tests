@@ -3838,9 +3838,13 @@ fi
 # prepare coveragerc file
 # locate the installed keylime package without importing it; this works for
 # egg-style, flat (setuptools >= 80) and RPM installs alike
-# -I keeps CWD off sys.path so a local keylime/ directory can't shadow it,
-# unsetting COVERAGE_PROCESS_START prevents sitecustomize from starting coverage
-KEYLIMESRC=$( env -u COVERAGE_PROCESS_START python3 -I -c 'import importlib.util, os; s = importlib.util.find_spec("keylime"); print(os.path.dirname(s.origin))' 2> /dev/null )
+# -E ignores PYTHONPATH, the CWD entry is dropped from sys.path so a local
+# keylime/ directory can't shadow the installed package, and unsetting
+# COVERAGE_PROCESS_START prevents sitecustomize from starting coverage
+# NOTE: do NOT use -I/-s here -- on Fedora the /usr/local site dirs are added
+# through the user-site mechanism and would be dropped, hiding the package
+# from this lookup (exactly what broke Fedora 44 coverage once already)
+KEYLIMESRC=$( env -u COVERAGE_PROCESS_START python3 -E -c 'import sys, os, importlib.util; sys.path = [p for p in sys.path if p and os.path.realpath(p) != os.path.realpath(os.curdir)]; s = importlib.util.find_spec("keylime"); print(os.path.dirname(s.origin) if s and s.origin else "")' 2> /dev/null )
 cat > /var/tmp/limeLib/coverage/coveragerc <<_EOF
 [run]
 source = /usr/bin/,/usr/local/bin/,/usr/share/keylime/,$KEYLIMESRC
