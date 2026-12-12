@@ -28,8 +28,8 @@ rlJournalStart
         rlRun "limeUpdateConf tenant require_ek_cert False"
         rlRun "limeUpdateConf keylimectl tpm require_ek_cert false"
         # configure db for verifier and registrar
-        rlRun "limeUpdateConf verifier database_url postgresql://verifier:fire@127.0.0.1/verifierdb"
-        rlRun "limeUpdateConf registrar database_url postgresql://registrar:regi@127.0.0.1/registrardb"
+        rlRun "limeUpdateConf verifier database_url postgresql+psycopg2://verifier:fire@127.0.0.1/verifierdb"
+        rlRun "limeUpdateConf registrar database_url postgresql+psycopg2://registrar:regi@127.0.0.1/registrardb"
         # configure push-model attestation
         rlRun "limeUpdateConf verifier mode 'push'"
         rlRun "limeUpdateConf verifier challenge_lifetime 1800"
