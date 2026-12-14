@@ -79,7 +79,7 @@ rlJournalStart
             # generate separate XML report for unit tests
             ls -a .coverage*
             rlRun "coverage combine"
-            rlRun "coverage xml --include '*keylime*' --omit '/var/lib/keylime/secure/unzipped/*'"
+            rlRun "coverage xml --include '*/*keylime*/*,*/*keylime*' --omit '/var/lib/keylime/secure/unzipped/*,*/keylime/backport_dataclasses.py'"
             rlRun "mv coverage.xml ${__INTERNAL_limeCoverageDir}/coverage.unittests.xml"
             rlRun "mv .coverage ${__INTERNAL_limeCoverageDir}/coverage.unittests"
         else
@@ -113,7 +113,7 @@ rlJournalStart
             # generate separate XML report for upstream tests
             ls -al .coverage*
             rlRun "coverage combine"
-            rlRun "coverage xml --include '*keylime*' --omit '/var/lib/keylime/secure/unzipped/*'"
+            rlRun "coverage xml --include '*/*keylime*/*,*/*keylime*' --omit '/var/lib/keylime/secure/unzipped/*,*/keylime/backport_dataclasses.py'"
             rlRun "mv coverage.xml ${__INTERNAL_limeCoverageDir}/coverage.testsuite.xml"
             rlRun "mv .coverage ${__INTERNAL_limeCoverageDir}/coverage.testsuite"
         fi
