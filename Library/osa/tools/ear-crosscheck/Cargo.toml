@@ -1,0 +1,9 @@
+[package]
+name = "ear-crosscheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Decode token-factory fixtures with the ear 0.6.0 crate (one-time local cross-check, not run in CI)"
+
+[dependencies]
+ear = { version = "=0.6.0", default-features = false, features = ["jwt"] }

@@ -1,0 +1,38 @@
+summary: Mock relying-party harness for one-shot attestation EAR tokens
+description: |
+    SECENGSP-13187 (harness H-MOCK-RP): a reference relying party that
+    validates Keylime EAR tokens via the verifier JWKS, implementing the
+    validation contract of TC-INT-001 (C1-C8) from the keylime one-shot
+    attestation feature test design. The harness code lives in
+    Library/osa (shared Python package, not a beakerlib library).
+
+    No Keylime service is used: tokens are self-minted fixtures shaped like
+    keylime/keylime#1979 (signing) and #1986 (EAR claims), served by a stub
+    JWKS server.
+
+    Test scenarios:
+    1. Unit suite of Library/osa (pytest)
+    2. Mint labelled fixtures; every fixture yields its expected verdict
+    3. TC-INT-001 C1-C8 through the stub JWKS server over HTTPS
+       (C8: unknown kid -> one JWKS refresh)
+    4. Stub JWKS headers (Content-Type, Cache-Control, CORS)
+    5. Fail closed when the JWKS is unavailable (404, timeout, untrusted TLS)
+contact: Karel Srot <ksrot@redhat.com>
+component:
+  - keylime
+test: ./test.sh
+framework: beakerlib
+tag:
+  - functional
+  - mock-relying-party
+require:
+  - python3
+  - python3-pip
+  - python3-cryptography
+  - curl
+recommend:
+  - python3-jwcrypto
+  - python3-pytest
+duration: 10m
+enabled: true
+id: 41e7d99d-9a02-41d4-b2bb-e9ffb69c02ee

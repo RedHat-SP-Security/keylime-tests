@@ -1,0 +1,43 @@
+summary: Mock AMD KDS/CRL harness for one-shot attestation SNP tests
+description: |
+    SECENGSP-13188 (harness H-MOCK-KDS): a controllable stand-in for the
+    AMD Key Distribution Service that the verifier's snp_kds_url can point
+    at, for the VCEK/CRL scenarios TC-SNP-005/006/007 of the keylime
+    one-shot attestation feature test design. The harness code lives in
+    Library/osa (osa/mock_kds.py, shared Python package, not a beakerlib
+    library); fixtures in Library/osa/fixtures/kds.
+
+    No Keylime service is used: the verifier-side KDS/CRL client
+    (SECENGSP-12718/12725) does not exist yet, so the harness is validated
+    standalone with curl and openssl.
+
+    Test scenarios:
+    1. Unit suite of the harness (pytest)
+    2. AC1: canned VCEKs (DER) per (product, hwid, TCB); lookup errors
+    3. AC2: 5xx / hang faults switched at runtime, count-limited faults
+    4. AC3: per-endpoint request counts including zero, request log
+    5. AC4: latency injection, concurrent in-flight connections
+    6. AC5: CRL modes real / revoke-ask / revoke-vcek / foreign-signed /
+       empty / unavailable
+    7. AC6: foreign-ASK VCEK for a selected (hwid, TCB)
+    8. AC7: self-contained process over HTTPS and plain HTTP
+contact: Karel Srot <ksrot@redhat.com>
+component:
+  - keylime
+test: ./test.sh
+framework: beakerlib
+tag:
+  - functional
+  - mock-kds
+require:
+  - python3
+  - python3-pip
+  - python3-cryptography
+  - curl
+  - openssl
+recommend:
+  - python3-jwcrypto
+  - python3-pytest
+duration: 10m
+enabled: true
+id: 94af6119-944d-436e-931a-179b3faa8892

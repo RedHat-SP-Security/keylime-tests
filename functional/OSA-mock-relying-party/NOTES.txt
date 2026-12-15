@@ -1,0 +1,93 @@
+NOTES - functional/OSA-mock-relying-party
+==========================================
+
+Status as of 2026-12-03.
+
+Purpose
+-------
+Jira SECENGSP-13187, harness H-MOCK-RP in the keylime-one-shot-attestation
+feature design repo (testing/harnesses.yaml). A reference relying party
+that validates Keylime EAR tokens via the verifier JWKS, implementing the
+validation contract of TC-INT-001 (testing/scenarios/integration/
+TC-INT-001-mock-relying-party-token-validation.md, checks C1-C8).
+
+The harness code is shared Python in Library/osa (see its README.md).
+This test checks the harness itself. It needs no Keylime service.
+
+
+What the test verifies now
+--------------------------
+1. Unit suite of Library/osa (pytest, 79 tests): validator, JWKS client
+   (caching per Cache-Control max-age, forced refresh, rate limit, hooks,
+   404, timeout, HTTPS trust), relying-party unknown-kid refresh, token
+   factory shape, CLI, and the e2e "request" mode against an in-process
+   mock v3 verifier.
+2. Mint fixtures and check that every fixture gives its expected verdict
+   (file JWKS).
+3. TC-INT-001 C1-C8 through the stub JWKS server over HTTPS (self-signed
+   CA), one stub instance per fixture:
+     C1  valid affirming token                     -> accepted
+     C1  padded standard-base64 relying-party nonce -> accepted (bytes compared)
+     C2  contraindicated                           -> rejected on ear_status
+     C3  eat_nonce != relying-party nonce          -> rejected
+     C4  expired                                   -> rejected
+     C5  one payload byte modified                 -> bad signature
+     C6  HS256 with the public key (PEM and JWK) as HMAC secret -> rejected
+     C6  header alg RS256 vs JWK alg ES256         -> rejected (alg pinned to the JWK)
+     C7  alg none                                  -> rejected
+     C8  unknown kid -> one JWKS refresh -> still unknown -> rejected
+     C8  unknown kid -> refresh brings the rotated key -> accepted
+   Each verdict is asserted with its check ID, the refresh flag, and the
+   number of JWKS requests the stub saw (1, or 2 after a refresh).
+4. Stub JWKS headers as specified for the verifier: Content-Type
+   application/jwk-set+json, Cache-Control max-age=300, public,
+   Access-Control-Allow-Origin *; no private key material in the JWKS.
+5. Fail closed: JWKS 404, JWKS slower than the timeout, and an untrusted
+   JWKS server certificate all give an error (exit 2) and the token is
+   not accepted.
+
+ear 0.6.0 cross-check (one-time, not part of the test): minted tokens
+decode and validate with the Rust ear crate. Results are in
+Library/osa/README.md.
+
+
+Verification so far
+-------------------
+- The unit suite passes locally (jwcrypto 1.6.3, Fedora 44, Python 3.14).
+- test.sh was dry-run against a stub beakerlib as a normal user, through
+  both dependency paths: system Python with jwcrypto+pytest (78
+  assertions) and system Python without them, so the test created a venv
+  and installed from PyPI (80 assertions). 0 failures.
+- NOT run under real beakerlib/tmt yet. That needs root; first CI run on a
+  keylime-tests PR.
+- RHEL 9 / Python 3.9 not targeted (the feature is not expected there).
+
+
+What is stubbed / waits for Keylime
+-----------------------------------
+- "osa.cli request" (fresh nonce -> POST /v3/verify/evidence -> validate
+  the returned token via the verifier JWKS) is implemented and unit-tested
+  against a mock verifier. It cannot run against Keylime until
+  SECENGSP-12708 (endpoint), 12709 (JWKS), 12704/12705 (signing, EAR
+  claims) and 12710 (response envelope) land. The e2e run of TC-INT-001
+  belongs to SECENGSP-13193.
+- Key-rotation shapes (multi-kid JWKS transitions, compromise removal)
+  belong to SECENGSP-13192. The client already has the refresh hook and
+  the stub serves file sequences.
+
+
+Assumptions / design points to re-check
+---------------------------------------
+- The token shape follows keylime#1979 / #1986 (draft-06 / ear 0.6.0
+  spellings), not the design rev 0.11 draft-04 examples (see SECENGSP-13257).
+  Re-mint after changes there: constants are in osa/token_factory.py.
+- The validator requires an "alg" member in the JWK (design JWKS examples
+  have it) and rejects a JWK without it, because the algorithm could not
+  be pinned. If the 12709 JWKS omits "alg", this harness will reject every
+  token: report it against 12709.
+- A kid is required in the token header (Keylime always sets it).
+- No submods checks (expected evidence types / policies), no jti replay
+  detection. Extension points, not part of TC-INT-001.
+- The JWKS client's default_ttl is 0 when no Cache-Control header is sent
+  (no caching), and min_refresh_interval defaults to 0. A production
+  relying party should rate-limit refreshes.
