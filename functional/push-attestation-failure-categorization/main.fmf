@@ -1,0 +1,41 @@
+summary: Push attestation failure cause categorization
+description: |
+    Regression test for keylime/keylime#2004: push-mode verification never
+    persisted last_event_id/severity_level on the agent record, so the failure
+    cause was lost and downstream consumers classified every push FAIL as
+    UNKNOWN. Pull mode already behaved correctly.
+
+    Running all services on localhost with the verifier in PUSH mode.
+
+    Phases:
+    1. Passing-baseline: enroll a push agent and verify that a successful
+    attestation keeps last_event_id and severity_level null while
+    attestation_status is PASS.
+    2. PCR-mismatch: poison the TPM policy with a wrong expected value for
+    PCR 0 (derived from the agent's actual PCR 0 so the mismatch is
+    deterministic) so the next attestation fails PCR validation.
+    3. Categorization: assert that GET /v2/agents/{id} exposes the failure
+    cause: attestation_status FAIL, last_event_id
+    pcr_validation.invalid_pcr_0 and a numeric severity_level.
+    4. Secondary: assert that GET /v3.0/agents/{id}/attestations/latest
+    includes the coarse Attestation.failure_reason (policy_violation) on
+    the failed attestation.
+contact: Anderson Sasaki <ansasaki@redhat.com>
+component:
+  - keylime
+test: ./test.sh
+framework: beakerlib
+tag:
+  - CI-Tier-1
+require:
+  - yum
+  - jq
+  - curl
+  - tpm2-tools
+recommend:
+  - keylime
+  - keylime-agent-rust
+  - keylime-agent-rust-push
+duration: 10m
+enabled: true
+id: 6df76b94-3345-4fa3-b36d-630ca21794b8
